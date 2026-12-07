@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Робот — Управление анимациями и визуальными эффектами</title>
+  <style>
+    body {
+      margin: 0;
+      background-color: #1a1a1a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      font-family: sans-serif;
+      color: white;
+    }
+    model-viewer {
+      width: 100%;
+      height: 80vh;
+      background: radial-gradient(circle at center, #323236 0%, #1a1a1d 100%);
+    }
+    .controls {
+      padding: 12px 20px;
+      background: #2d2d30;
+      border: 1px solid #3e3e42;
+      border-radius: 10px;
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      font-size: 14px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+    select, button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid #555;
+      background-color: #252526;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    select:hover, button:hover {
+      background-color: #3e3e42;
+    }
+    button#btn-toggle {
+      min-width: 110px;
+      background-color: #007acc;
+      border-color: #007acc;
+      font-weight: bold;
+    }
+    button#btn-toggle.paused {
+      background-color: #2e7d32;
+      border-color: #2e7d32;
+    }
+    .effect-btn.active {
+      background-color: #6a1b9a;
+      border-color: #9c27b0;
+      color: #fff;
+    }
+    .divider {
+      width: 1px;
+      height: 24px;
+      background-color: #444;
+    }
+    .status {
+      color: #4fc3f7;
+      font-weight: bold;
+      margin-left: 5px;
+    }
+  </style>
+
+  <!-- Загрузка библиотеки model-viewer -->
+  <script>
+    const s = document.createElement('script');
+    s.type = 'module';
+    s.src = atob('aHR0cHM6Ly9hamF4Lmdvb2dsZWFwaXMuY29tL2FqYXgvbGlicy9tb2RlbC12aWV3ZXIvMy40LjAvbW9kZWwtdmlld2VyLm1pbi5qcw==');
+    document.head.appendChild(s);
+  </script>
+</head>
+<body>
+
+  <!-- Блок 3D модели (убедитесь, что имя файла совпадает с вашим) -->
+  <model-viewer 
+    id="robot-viewer" 
+    src="assets/robot.glb" 
+    alt="3D модель робота" 
+    autoplay 
+    camera-controls 
+    shadow-intensity="1.2"
+    shadow-softness="0.5"
+    exposure="1">
+  </model-viewer>
+
+  <!-- Панель управления -->
+  <div class="controls">
+    <!-- Выпадающий список анимаций -->
+    <div>
+      Анимация: 
+      <select id="anim-select">
+        <option value="auto"> Автопереключение </option>
+      </select>
+    </div>
+
+    <!-- Единая кнопка Play / Пауза -->
+    <button id="btn-toggle">⏸ Пауза</button>
+
+    <div class="divider"></div>
+
+    <!-- Встроенные визуальные эффекты библиотеки -->
+    <button class="effect-btn" id="btn-rotate"> Автовращение</button>
+    <button class="effect-btn" id="btn-glow"> Яркий свет</button>
+    <button class="effect-btn" id="btn-shadow"> Мягкая тень</button>
+
+    <div class="divider"></div>
+
+    <!-- Индикатор текущего клипа -->
+    <div>
+      Сейчас играет: <span id="current-anim" class="status">Загрузка...</span>
+    </div>
+  </div>
+
+  <script>
+    const modelViewer = document.querySelector('#robot-viewer');
+    const animSelect = document.querySelector('#anim-select');
+    const btnToggle = document.querySelector('#btn-toggle');
+    const currentAnimLabel = document.querySelector('#current-anim');
+
+    // Кнопки эффектов
+    const btnRotate = document.querySelector('#btn-rotate');
+    const btnGlow = document.querySelector('#btn-glow');
+    const btnShadow = document.querySelector('#btn-shadow');
+
+    let crossfadeTimer = null;
+    let animations = [];
+    let currentIndex = 0;
+
+    // Запуск плавного автопереключения между анимациями
+    function startAutoCrossfade() {
+      stopAutoCrossfade();
+      if (animations.length >= 2) {
+        crossfadeTimer = setInterval(() => {
+          if (!modelViewer.paused) {
+            currentIndex = (currentIndex + 1) % animations.length;
+            modelViewer.animationName = animations[currentIndex];
+            currentAnimLabel.textContent = animations[currentIndex];
+          }
+        }, 3000);
+      }
+    }
+
+    function stopAutoCrossfade() {
+      if (crossfadeTimer) {
+        clearInterval(crossfadeTimer);
+        crossfadeTimer = null;
+      }
+    }
+
+    function updateToggleButton() {
+      if (modelViewer.paused) {
+        btnToggle.textContent = '▶ Пуск';
+        btnToggle.classList.add('paused');
+      } else {
+        btnToggle.textContent = '⏸ Пауза';
+        btnToggle.classList.remove('paused');
+      }
+    }
+
+    modelViewer.addEventListener('load', () => {
+      animations = modelViewer.availableAnimations;
+
+      if (animations.length === 0) {
+        currentAnimLabel.textContent = 'Нет анимаций';
+        return;
+      }
+
+      animations.forEach((name) => {
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        animSelect.appendChild(option);
+      });
+
+      modelViewer.animationName = animations[0];
+      currentAnimLabel.textContent = animations[0];
+      modelViewer.play();
+      startAutoCrossfade();
+      updateToggleButton();
+    });
+
+    animSelect.addEventListener('change', (e) => {
+      const selectedValue = e.target.value;
+
+      if (selectedValue === 'auto') {
+        if (animations.length >= 2) {
+          currentIndex = (currentIndex + 1) % animations.length;
+          modelViewer.animationName = animations[currentIndex];
+          currentAnimLabel.textContent = animations[currentIndex];
+        }
+        startAutoCrossfade();
+      } else {
+        stopAutoCrossfade();
+        currentIndex = animations.indexOf(selectedValue);
+        modelViewer.animationName = selectedValue;
+        currentAnimLabel.textContent = selectedValue;
+      }
+
+      modelViewer.play();
+      updateToggleButton();
+    });
+
+    btnToggle.addEventListener('click', () => {
+      if (modelViewer.paused) {
+        modelViewer.play();
+      } else {
+        modelViewer.pause();
+      }
+      updateToggleButton();
+    });
+
+    // 1. Эффект автовращения камеры (auto-rotate)
+    btnRotate.addEventListener('click', () => {
+      const isRotating = modelViewer.hasAttribute('auto-rotate');
+      if (isRotating) {
+        modelViewer.removeAttribute('auto-rotate');
+        btnRotate.classList.remove('active');
+      } else {
+        modelViewer.setAttribute('auto-rotate', '');
+        modelViewer.setAttribute('rotation-per-second', '30deg');
+        btnRotate.classList.add('active');
+      }
+    });
+
+    // 2. Эффект яркого студийного света (exposure)
+    btnGlow.addEventListener('click', () => {
+      const isBright = btnGlow.classList.toggle('active');
+      modelViewer.exposure = isBright ? 1.8 : 1.0;
+    });
+
+    // 3. Эффект мягкой рассеянной тени (shadow-softness)
+    btnShadow.addEventListener('click', () => {
+      const isSoft = btnShadow.classList.toggle('active');
+      modelViewer.shadowSoftness = isSoft ? 1.0 : 0.2;
+      modelViewer.shadowIntensity = isSoft ? 1.8 : 1.0;
+    });
+
+    modelViewer.addEventListener('error', () => {
+      currentAnimLabel.textContent = 'Ошибка загрузки модели';
+      currentAnimLabel.style.color = '#ff5252';
+    });
+  </script>
+
+</body>
+</html>
